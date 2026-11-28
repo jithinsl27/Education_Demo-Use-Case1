@@ -85,6 +85,7 @@ footer{color:var(--muted);font-size:13.5px;padding:10px 24px 30px}
       <option value="Llama-3.2-1B-Instruct">⚡ Fast: Llama 3.2 1B (~0.9 GB, any laptop)</option>
       <option value="Qwen2.5-1.5B-Instruct">⚖️ Balanced: Qwen 2.5 1.5B (~1.6 GB)</option>
       <option value="Llama-3.2-3B-Instruct">🧠 Best: Llama 3.2 3B (~2.3 GB, 8 GB+ RAM)</option>
+      <optgroup label="💻 Ollama on this computer (no WebGPU needed)" id="ollamaGroup"></optgroup>
     </select>
     <button class="primary" id="load">Load AI model</button>
     <span class="pill" id="state">Not loaded</span>
@@ -389,11 +390,71 @@ async function run(){
 async function hasF16(){ try { const a = await navigator.gpu.requestAdapter(); return !!a && a.features.has("shader-f16"); } catch { return false; } }
 function setState(t, cls){ const s = $("#state"); s.textContent = t; s.className = "pill " + (cls || ""); }
 
+/* Backup: use Ollama installed on this computer when the browser has no WebGPU.
+   Ollama only answers web pages it trusts, so this needs OLLAMA_ORIGINS (see notice text). */
+const OLLAMA = new URLSearchParams(location.search).get("ollama") || "http://localhost:11434";
+async function ollamaModels(){
+  try {
+    const r = await fetch(OLLAMA + "/api/tags", {signal: AbortSignal.timeout(2500)});
+    if (!r.ok) return {state:"error"};
+    const names = ((await r.json()).models || []).map(m => m.name).filter(n => !/embed/i.test(n));
+    return {state:"ok", names};
+  } catch {
+    // CORS-blocked and "not running" look the same to fetch; an opaque request tells them apart.
+    try { await fetch(OLLAMA + "/api/version", {mode:"no-cors", signal: AbortSignal.timeout(2500)}); return {state:"blocked"}; }
+    catch { return {state:"off"}; }
+  }
+}
+function ollamaEngine(model){
+  let ctrl = null;
+  return { interruptGenerate(){ ctrl?.abort(); }, chat:{ completions:{ async create({messages, temperature, max_tokens}){
+    ctrl = new AbortController();
+    const r = await fetch(OLLAMA + "/api/chat", {method:"POST", signal: ctrl.signal, headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({model, messages, stream:true, keep_alive:"30m", options:{temperature, num_predict:max_tokens}})});
+    if (!r.ok) throw new Error("Ollama said HTTP " + r.status + (r.status === 404 ? ` (model not found: run  ollama pull ${model})` : ""));
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    return (async function*(){
+      let buf = "";
+      try {
+        for (;;) {
+          const {value, done} = await reader.read(); if (done) break;
+          buf += dec.decode(value, {stream:true});
+          let i; while ((i = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+            const j = JSON.parse(line); if (j.error) throw new Error(j.error);
+            if (j.message?.content) yield {choices:[{delta:{content:j.message.content}}]};
+          }
+        }
+      } catch (e) { if (e.name !== "AbortError") throw e; }
+    })();
+  }}}};
+}
+const SETUP_OLLAMA = `<br><br><b>Backup if you have Ollama:</b> open <b>PowerShell</b> and run<br>
+  <code>setx OLLAMA_ORIGINS "${location.origin}"</code><br>
+  then quit Ollama (right-click its icon near the clock → <b>Quit Ollama</b>), start Ollama again, and reload this page.
+  If Chrome asks to allow access to devices on your network, click <b>Allow</b>.`;
+
 const gpuOK = MOCK || (navigator.gpu ? await navigator.gpu.requestAdapter().then(a => !!a).catch(() => false) : false);
+const oll = await ollamaModels();
+if (oll.state === "ok" && oll.names.length) {
+  const g = $("#ollamaGroup");
+  g.innerHTML = oll.names.map(n => `<option value="ollama:${esc(n)}">💻 ${esc(n)} (Ollama, this computer)</option>`).join("");
+  if (!gpuOK) $("#model").value = "ollama:" + (oll.names.find(n => /gemma3:1b|llama3\.2:1b/.test(n)) || oll.names[0]);
+} else $("#ollamaGroup").remove();
+
 if (!gpuOK) {
   const n = $("#gpuNotice"); n.style.display = "";
-  n.innerHTML = "⚠️ This browser can't run in-browser AI (it needs <b>WebGPU</b>). Please open this page in an up-to-date <b>Google Chrome</b> or <b>Microsoft Edge</b> on a laptop or desktop. Phones and older computers may not work.";
-  $("#load").disabled = true;
+  const msg = "⚠️ This browser can't run in-browser AI (it needs <b>WebGPU</b>). Use an up-to-date <b>Google Chrome</b> or <b>Microsoft Edge</b> on a laptop or desktop, with graphics acceleration on (Settings → System).";
+  if (oll.state === "ok" && oll.names.length) {
+    n.innerHTML = "✅ Using <b>Ollama on this computer</b> instead of in-browser AI (this browser has no WebGPU). Click <b>Load AI model</b>. Answers still stay on this computer.";
+    n.style.background = "var(--okbg, #e8f7ee)"; n.style.color = "inherit"; n.style.borderColor = "#9ad3ae";
+    [...$("#model").options].forEach(o => { if (!o.value.startsWith("ollama:")) o.disabled = true; });
+  } else {
+    $("#load").disabled = true;
+    n.innerHTML = msg + (oll.state === "ok" ? "<br><br>Ollama is running but has no models: run <code>ollama pull gemma3:1b</code> and reload."
+      : oll.state === "blocked" ? "<br><br>Ollama is running on this computer but is not allowing this page yet." + SETUP_OLLAMA
+      : SETUP_OLLAMA);
+  }
 }
 
 $("#load").onclick = async () => {
@@ -401,6 +462,14 @@ $("#load").onclick = async () => {
   const bar = $("#bar"); bar.style.display = "block";
   try {
     if (MOCK) { engine = mockEngine(); for (let p of [20,60,100]) { bar.firstElementChild.style.width = p + "%"; await new Promise(r=>setTimeout(r,60)); } }
+    else if ($("#model").value.startsWith("ollama:")) {
+      const m = $("#model").value.slice(7);
+      setState("Starting " + m + "…"); bar.firstElementChild.style.width = "50%";
+      engine = ollamaEngine(m);
+      const warm = await engine.chat.completions.create({messages:[{role:"user",content:"Say OK"}], temperature:0, max_tokens:3});
+      for await (const _ of warm) {}
+      bar.firstElementChild.style.width = "100%";
+    }
     else {
       setState("Loading library…");
       const webllm = await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
@@ -412,7 +481,7 @@ $("#load").onclick = async () => {
       }});
     }
     setState("✔ Ready: " + $("#model").selectedOptions[0].text.split("(")[0].trim(), "ok");
-    $("#progressText").textContent = "Model loaded. It runs on this computer, so nothing you type is sent anywhere. Next time it loads from your browser's storage.";
+    $("#progressText").textContent = $("#model").value.startsWith("ollama:") ? "Connected to Ollama on this computer. Nothing you type is sent anywhere." : "Model loaded. It runs on this computer, so nothing you type is sent anywhere. Next time it loads from your browser's storage.";
     btn.textContent = "Loaded"; const h = $("#runHint"); if (h) h.textContent = "";
   } catch (e) {
     setState("Failed", "bad"); btn.disabled = false; $("#model").disabled = false;
