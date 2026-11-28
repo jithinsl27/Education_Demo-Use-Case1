@@ -4,13 +4,14 @@ One Cloud Run service that runs the AI model (Ollama + Gemma 3) **and** the play
 Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
 
 - **Model:** gemma3:4b on an NVIDIA L4 GPU (or gemma3:1b with `deploy.sh cpu`).
+- **Who can use it:** anyone with the link, no sign-in.
 - **Open hours:** 28 Nov 2026, 9:00 AM to 9:00 PM India time. Outside that window the page
   still opens, but the AI politely says when it opens or that the session has ended.
 - **Cost:** you pay only while it's running. It switches itself off (scales to zero) after
   it has been idle for a while, and nobody can use it outside the open hours.
 - **Safety:** Ollama is private inside the container. The only public part is a small
   gateway that allows chat only, uses one fixed model, caps answer length, and limits
-  each person to 12 requests a minute and 300 a day. It doesn't save what people type.
+  each network (a whole college Wi-Fi counts as one) to 90 requests a minute, with a daily cap. It doesn't save what people type.
 
 ## Deploy (about 15 minutes, once)
 

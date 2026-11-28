@@ -16,9 +16,9 @@ Environment:
   PORT             port to listen on (Cloud Run sets this)
   MODEL            model to serve, e.g. gemma3:4b
   ALLOWED_ORIGINS  comma-separated, e.g. https://jithinsl27.github.io
-  PER_MINUTE       requests per IP per minute (default 12)
-  PER_DAY          requests per IP per day (default 300)
-  DAILY_TOTAL      requests per day for everyone together (default 5000)
+  PER_MINUTE       requests per IP per minute (default 90; a whole college Wi-Fi shares one IP)
+  PER_DAY          requests per IP per day (default 4000)
+  DAILY_TOTAL      requests per day for everyone together (default 15000)
   MAX_TOKENS       longest answer, in tokens (default 800)
   MAX_PROMPT_CHARS largest request, in characters (default 16000)
   OLLAMA           upstream address (default http://127.0.0.1:11434)
@@ -38,9 +38,9 @@ from urllib.parse import urlparse
 PORT = int(os.environ.get("PORT", "8080"))
 MODEL = os.environ.get("MODEL", "gemma3:4b")
 ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()}
-PER_MINUTE = int(os.environ.get("PER_MINUTE", "12"))
-PER_DAY = int(os.environ.get("PER_DAY", "300"))
-DAILY_TOTAL = int(os.environ.get("DAILY_TOTAL", "5000"))
+PER_MINUTE = int(os.environ.get("PER_MINUTE", "90"))
+PER_DAY = int(os.environ.get("PER_DAY", "4000"))
+DAILY_TOTAL = int(os.environ.get("DAILY_TOTAL", "15000"))
 MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "800"))
 MAX_PROMPT_CHARS = int(os.environ.get("MAX_PROMPT_CHARS", "16000"))
 WINDOW = None
@@ -89,9 +89,9 @@ def allow(ip):
         if _day_key[1] >= DAILY_TOTAL:
             return "The trainer's cloud AI has reached today's limit. Please try again tomorrow."
         if _day[ip] >= PER_DAY:
-            return "You've reached today's limit on the trainer's cloud AI. Please try again tomorrow."
+            return "Your network has reached today's limit on the trainer's cloud AI. Please try again tomorrow."
         if len(q) >= PER_MINUTE:
-            return "Too many requests in a minute. Please wait a few seconds and click Run again."
+            return "The cloud AI is very busy right now. Please wait a few seconds and click Run again."
         q.append(now)
         _day[ip] += 1
         _day_key[1] += 1
