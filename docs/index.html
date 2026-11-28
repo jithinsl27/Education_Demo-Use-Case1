@@ -70,6 +70,12 @@ nav button.done:after{content:"✔";position:absolute;right:10px;top:9px;color:v
 nav .certbtn.active{background:linear-gradient(135deg,#1f2f6b,#3b5bdb);color:#fff;box-shadow:0 0 0 3px var(--accent2)}
 nav .certbtn{margin-top:10px;background:linear-gradient(135deg,#1f2f6b,#3b5bdb);color:#fff;border:0}
 nav .certbtn small{color:#dfe5ff}
+.celebrate{margin-top:6px;padding:22px 20px;border-radius:16px;text-align:center;
+  background:linear-gradient(135deg,#fff7e0,#eaf1ff 55%,#eafaf0);border:1px solid #e8d9a8}
+.celebrate .big{font-size:34px;letter-spacing:6px;margin:4px 0}
+.celebrate h3{font-size:26px;margin:6px 0;color:#1f2f6b}
+.celebrate p{font-size:17px;margin:8px 0}
+.celebrate .lead{font-size:15px;color:var(--muted, #4a5468)}
 .prog{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:8px 0 14px}.prog i{display:block;height:100%;background:var(--good)}
 .list{columns:2;padding-left:0;list-style:none}.list li{margin:3px 0}.list .y{color:var(--good);font-weight:800}.list .n{color:var(--muted)}@media (max-width:700px){.list{columns:1}}
 #certCanvas{width:100%;max-width:900px;border:1px solid var(--line);border-radius:10px;margin-top:14px;display:none}
@@ -123,6 +129,7 @@ function markDone(id){
   progress[id] = new Date().toISOString();
   try { localStorage.setItem(STORE, JSON.stringify(progress)); } catch {}
   paintNav();
+  if (USE_CASES.every(d => progress[d.id])) setTimeout(() => { cb.animate?.([{transform:"scale(1)"},{transform:"scale(1.06)"},{transform:"scale(1)"}], {duration:600, iterations:3}); }, 300);
 }
 
 /* ------------------------------------------------------------------ demos */
@@ -207,7 +214,7 @@ cb.onclick = () => showCert(); nav.append(cb);
 function paintNav(){
   nav.querySelectorAll("button[data-id]").forEach(b => b.classList.toggle("done", !!progress[b.dataset.id]));
   const n = USE_CASES.filter(d => progress[d.id]).length;
-  cb.innerHTML = `🎓 Get your e-certificate<small>${n}/${USE_CASES.length} use cases completed</small>`;
+  cb.innerHTML = n === USE_CASES.length ? `🎉 All labs completed!<small>${n}/${USE_CASES.length} labs done 🏆</small>` : `🏆 My progress<small>${n}/${USE_CASES.length} labs completed</small>`;
 }
 paintNav();
 const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -267,44 +274,24 @@ function show(id){
 function showCert(){
   current = null;
   nav.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.id === "certificate"));
-  const done = USE_CASES.filter(d => progress[d.id]), n = done.length, total = USE_CASES.length;
-  const ok = n === total;
-  panel.innerHTML = `<h2>🎓 E-certificate</h2>
-    <p class="why">Complete all ${total} use cases (run each one at least once) to unlock your certificate of completion.</p>
+  const n = USE_CASES.filter(d => progress[d.id]).length, total = USE_CASES.length, ok = n === total;
+  panel.innerHTML = `<h2>${ok ? "🏆 Labs completed!" : "🏆 My progress"}</h2>
+    ${ok ? `<div class="celebrate">
+        <div class="big">🎉 🥳 🎊</div>
+        <h3>Congratulations!</h3>
+        <p>You have <b>successfully completed the Gen AI Labs for Education</b> 🎓✨</p>
+        <p class="lead">You explored all ${total} hands-on labs: tutoring 🧑‍🏫, explaining 🪜, quizzing 📝, role-play 🏛️, lesson planning 🗓️, feedback 🧾, bias checks ⚖️ and prompt-injection safety 🕵️.</p>
+        <div class="big">🚀 💡 🤖 📚 🌟</div>
+        <p class="lead">Now try it with <b>your own</b> subject, notes and questions. Keep a human in the loop: AI drafts, you decide. 🙌</p>
+      </div>
+      <h3 style="margin-top:18px">What you practised 💪</h3>
+      <ul class="list">${SKILLS.map(t => `<li><span class="y">✔</span> ${esc(t)}</li>`).join("")}</ul>`
+    : `<p class="why">Run each of the ${total} labs at least once to complete the Gen AI Labs for Education. 🎯</p>`}
     <div class="prog"><i style="width:${Math.round(n / total * 100)}%"></i></div>
-    <p><b>${n} of ${total} completed</b></p>
+    <p><b>${n} of ${total} labs completed</b> ${ok ? "✅" : ""}</p>
     <ul class="list">${USE_CASES.map(d => `<li>${progress[d.id] ? '<span class="y">✔</span>' : '<span class="n">○</span>'} ${d.icon} ${d.title}</li>`).join("")}</ul>
-    ${ok ? `<div class="fields" style="margin-top:14px"><div><label for="certName">Your full name (as it should appear)</label><input type="text" id="certName" maxlength="60" placeholder="e.g. Dr Anitha Kumar"></div>
-       <div><label for="certOrg">Institution you are from</label><input type="text" id="certOrg" maxlength="80" placeholder="e.g. St Joseph's College, Chennai"></div>
-       <div><label>Venue</label><input type="text" value="${esc(VENUE)}" disabled></div></div>
-       <p class="hint">When you download your certificate, your name, institution and certificate ID are shared with the trainer, Jithin S L, as a record of completion.</p>
-       <div class="actions"><button class="primary" id="makeCert">Create certificate</button>
-       <button class="ghost" id="dlPng" style="display:none">⬇ Download PNG</button>
-       <button class="ghost" id="dlPdf" style="display:none">🖨 Print / Save as PDF</button></div>
-       <canvas id="certCanvas" width="1600" height="1130"></canvas>`
-     : `<div class="talk">Not finished yet. Pick a use case marked ○ in the list, click <b>▶ Run</b>, and it will be ticked automatically. Your progress is saved in this browser.</div>`}`;
-  history.replaceState(null, "", "#certificate");
-  if (!ok) return;
-  $("#makeCert").onclick = () => {
-    const name = $("#certName").value.trim(), org = $("#certOrg").value.trim();
-    if (!name) { $("#certName").focus(); return; }
-    if (!org) { $("#certOrg").focus(); return; }
-    drawCert(name, org);
-    $("#certCanvas").style.display = "block"; $("#dlPng").style.display = ""; $("#dlPdf").style.display = "";
-  };
-  $("#dlPng").onclick = () => {
-    const a = document.createElement("a");
-    a.download = "GenAI-Education-Certificate-" + $("#certName").value.trim().replace(/[^a-z0-9]+/gi, "_") + ".png";
-    a.href = $("#certCanvas").toDataURL("image/png"); a.click();
-    reportDownload("PNG");
-  };
-  $("#dlPdf").onclick = () => {
-    const w = window.open("", "_blank");
-    if (!w) { alert("Please allow pop-ups to print the certificate."); return; }
-    w.document.write(`<html><head><title>Certificate</title><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100%;display:block}</style></head><body><img src="${$("#certCanvas").toDataURL("image/png")}" onload="setTimeout(()=>print(),300)"></body></html>`);
-    w.document.close();
-    reportDownload("PDF");
-  };
+    ${ok ? "" : `<div class="talk">Pick a lab marked ○, click <b>▶ Run</b>, and it is ticked automatically. Your progress is saved in this browser. 👍</div>`}`;
+  history.replaceState(null, "", "#progress");
 }
 // Skills listed on the certificate (one per use case, same order).
 const SKILLS = [
@@ -647,7 +634,7 @@ function mockEngine(){
   }}}};
 }
 
-if (location.hash === "#certificate") showCert();
+if (location.hash === "#progress" || location.hash === "#certificate") showCert();
 else show(location.hash.slice(1) && DEMOS.some(d => d.id === location.hash.slice(1)) ? location.hash.slice(1) : "tutor");
 </script>
 </body>

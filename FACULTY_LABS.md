@@ -85,10 +85,9 @@ Hands-on labs to do **together in a live session** (Google Meet / Zoom / in pers
 
 ---
 
-## 🎓 Your e-certificate
+## 🏆 Completing the labs
 
-Run **all 8 use cases** at least once (each gets a green ✔ in the menu). Then click **🎓 Get your e-certificate** at the bottom of the menu, enter your name, and download it as a PNG or PDF. The certificate is signed by the trainer, **Jithin S L**.
-Progress is saved in your browser, so use the same computer and browser throughout.
+Run **all 8 labs** at least once (each gets a green ✔ in the menu). The button at the bottom of the menu changes to **🎉 All labs completed!** and shows a message that you have successfully completed the Gen AI Labs for Education, with the skills you practised. Progress is saved in your browser on that computer.
 
 ## Suggested session plans
 
