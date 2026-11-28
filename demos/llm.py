@@ -66,7 +66,7 @@ def _load_config() -> dict:
 
 # Online providers. All except ollama_cloud speak the OpenAI "chat/completions" format.
 PROVIDERS = {
-    "groq":         {"base_url": "https://api.groq.com/openai/v1",                          "model": "llama-3.1-8b-instant",  "kind": "openai"},
+    "groq":         {"base_url": "https://api.groq.com/openai/v1",                          "model": "openai/gpt-oss-20b",    "kind": "openai"},
     "openai":       {"base_url": "https://api.openai.com/v1",                               "model": "gpt-4o-mini",           "kind": "openai"},
     "gemini":       {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.5-flash",      "kind": "openai"},
     "openrouter":   {"base_url": "https://openrouter.ai/api/v1",                            "model": "meta-llama/llama-3.1-8b-instruct", "kind": "openai"},
@@ -320,7 +320,10 @@ class LLM:
         body = {"model": self.online_model, "messages": messages, "stream": True,
                 "temperature": temperature}
         if max_tokens:
-            body["max_tokens"] = max_tokens
+            # reasoning models (e.g. gpt-oss) spend hidden tokens thinking first: leave room
+            body["max_tokens"] = max(max_tokens, 1024)
+        if "gpt-oss" in self.online_model:
+            body["reasoning_effort"] = "low"   # faster answers for a live demo
         if self.provider == "openrouter":
             headers["X-Title"] = "Education Demo Kit"
         resp = self._post(self._web, self.online_base + "/chat/completions", body, headers,
