@@ -304,6 +304,7 @@ function showCert(){
   };
 }
 let lastCert = null;
+const signature = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "signature.png"; });
 function reportDownload(format){
   if (!REPORT_URL || !lastCert) return;
   const body = new URLSearchParams({...lastCert, format, venue: VENUE, usecases: `${Object.keys(progress).length}/${USE_CASES.length}`});
@@ -325,31 +326,32 @@ async function drawCert(name, org){
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 18; x.strokeRect(30, 30, W - 60, H - 60);
   x.strokeStyle = "#c9a227"; x.lineWidth = 4; x.strokeRect(62, 62, W - 124, H - 124);
   x.textAlign = "center"; x.fillStyle = "#1f2f6b";
-  x.font = `86px ${F}`; x.fillText("🎓", W / 2, 185);
-  x.font = `600 30px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("C E R T I F I C A T E   O F   C O M P L E T I O N", W / 2, 250);
-  x.font = `700 62px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Gen AI for Education", W / 2, 330);
-  x.font = `28px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Faculty Training · Hands-on Use Cases & Labs", W / 2, 375);
-  x.font = `26px ${F}`; x.fillText("This is to certify that", W / 2, 450);
+  x.font = `86px ${F}`; x.fillText("🎓", W / 2, 170);
+  x.font = `600 30px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("C E R T I F I C A T E   O F   C O M P L E T I O N", W / 2, 232);
+  x.font = `700 62px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Gen AI for Education", W / 2, 310);
+  x.font = `28px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Faculty Training · Hands-on Use Cases & Labs", W / 2, 352);
+  x.font = `26px ${F}`; x.fillText("This is to certify that", W / 2, 420);
   let size = 76; x.font = `italic 700 ${size}px ${SERIF}`;
   while (x.measureText(name).width > W - 360 && size > 40) { size -= 4; x.font = `italic 700 ${size}px ${SERIF}`; }
-  x.fillStyle = "#111827"; x.fillText(name, W / 2, 540);
-  x.strokeStyle = "#c9a227"; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 420, 566); x.lineTo(W / 2 + 420, 566); x.stroke();
+  x.fillStyle = "#111827"; x.fillText(name, W / 2, 505);
+  x.strokeStyle = "#c9a227"; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 420, 530); x.lineTo(W / 2 + 420, 530); x.stroke();
   const fit = (t, f, max) => { let z = f; x.font = `${z}px ${F}`; while (x.measureText(t).width > max && z > 16) { z -= 1; x.font = `${z}px ${F}`; } };
   x.fillStyle = "#4a5468";
-  if (org) { fit(org, 28, W - 360); x.font = x.font.replace(/^/, "600 "); x.fillStyle = "#1d2433"; x.fillText(org, W / 2, 610); }
+  if (org) { fit(org, 28, W - 360); x.font = x.font.replace(/^/, "600 "); x.fillStyle = "#1d2433"; x.fillText(org, W / 2, 572); }
   x.fillStyle = "#4a5468"; x.font = `26px ${F}`;
-  x.fillText(`has successfully completed all ${USE_CASES.length} hands-on use cases of Generative AI in education`, W / 2, 660);
-  x.fillText("at the faculty training held at", W / 2, 700);
-  x.font = `700 28px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(VENUE, W / 2, 740);
+  x.fillText(`has successfully completed all ${USE_CASES.length} hands-on use cases of Generative AI in education`, W / 2, 618);
+  x.fillText("at the faculty training held at", W / 2, 655);
+  x.font = `700 28px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(VENUE, W / 2, 692);
   x.font = `21px ${F}`; x.fillStyle = "#1d2433";
-  const names = USE_CASES.map(d => d.title), half = Math.ceil(names.length / 2), top = 795;
-  names.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 40 : 300, top + row * 31); });
+  const names = USE_CASES.map(d => d.title), half = Math.ceil(names.length / 2), top = 740;
+  names.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 40 : 300, top + row * 30); });
   x.textAlign = "center";
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const y = H - 150;
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 2;
   x.beginPath(); x.moveTo(230, y); x.lineTo(620, y); x.moveTo(W - 620, y); x.lineTo(W - 230, y); x.stroke();
-  x.font = `italic 34px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Jithin S L", 425, y - 14);
+  const sig = await signature; if (sig) { const sh = 125, sw = sig.width * sh / sig.height; x.drawImage(sig, 425 - sw / 2, y + 6 - sh, sw, sh); }
+  else { x.font = `italic 34px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Jithin S L", 425, y - 14); }
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Jithin S L · Trainer", 425, y + 34);
   x.font = `30px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(date, W - 425, y - 14);
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Date of completion", W - 425, y + 34);
