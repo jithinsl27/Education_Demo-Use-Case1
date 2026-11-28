@@ -519,10 +519,13 @@ function ollamaEngine(model){
     })();
   }}}};
 }
-const SETUP_OLLAMA = `<br><br><b>Backup if you have Ollama:</b> open <b>PowerShell</b> and run<br>
-  <code>setx OLLAMA_ORIGINS "${location.origin}"</code><br>
-  then quit Ollama (right-click its icon near the clock → <b>Quit Ollama</b>), start Ollama again, and reload this page.
-  If Chrome asks to allow access to devices on your network, click <b>Allow</b>.`;
+const QUICK_FIXES = `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Quick fixes to try (optional)</summary>
+  <ol style="margin:8px 0 0;padding-left:20px;line-height:1.6">
+    <li>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b> on a laptop or desktop (not a phone).</li>
+    <li>In Chrome, go to <b>Settings → System</b>, turn on <b>Use graphics acceleration when available</b>, and click <b>Relaunch</b>.</li>
+    <li>If Chrome shows an <b>Update</b> or <b>Finish update</b> button at the top right, click it.</li>
+    <li><i>For trainers with Ollama installed:</i> in PowerShell run <code>setx OLLAMA_ORIGINS "${location.origin}"</code>, restart Ollama, and reload this page.</li>
+  </ol></details>`;
 
 const gpuOK = MOCK || (navigator.gpu ? await navigator.gpu.requestAdapter().then(a => !!a).catch(() => false) : false);
 const oll = await ollamaModels();
@@ -534,16 +537,16 @@ if (oll.state === "ok" && oll.names.length) {
 
 if (!gpuOK) {
   const n = $("#gpuNotice"); n.style.display = "";
-  const msg = "⚠️ This browser can't run in-browser AI (it needs <b>WebGPU</b>). Use an up-to-date <b>Google Chrome</b> or <b>Microsoft Edge</b> on a laptop or desktop, with graphics acceleration on (Settings → System).";
   if (oll.state === "ok" && oll.names.length) {
-    n.innerHTML = "✅ Using <b>Ollama on this computer</b> instead of in-browser AI (this browser has no WebGPU). Click <b>Load AI model</b>. Answers still stay on this computer.";
-    n.style.background = "var(--okbg, #e8f7ee)"; n.style.color = "inherit"; n.style.borderColor = "#9ad3ae";
+    n.innerHTML = "✅ Using <b>Ollama on this computer</b> to run the AI. Click <b>Load AI model</b>. Answers still stay on this computer.";
+    n.style.background = "#e8f7ee"; n.style.color = "#14532d"; n.style.borderColor = "#9ad3ae";
     [...$("#model").options].forEach(o => { if (!o.value.startsWith("ollama:")) o.disabled = true; });
   } else {
-    $("#load").disabled = true;
-    n.innerHTML = msg + (oll.state === "ok" ? "<br><br>Ollama is running but has no models: run <code>ollama pull gemma3:1b</code> and reload."
-      : oll.state === "blocked" ? "<br><br>Ollama is running on this computer but is not allowing this page yet." + SETUP_OLLAMA
-      : SETUP_OLLAMA);
+    $("#load").disabled = true; $("#load").title = "This computer can't run the AI in the browser";
+    n.style.background = "#eef3ff"; n.style.color = "#1e3a8a"; n.style.borderColor = "#b8c8f5";
+    n.innerHTML = `<b>👋 No problem: you can still take part.</b> This computer can't run the AI inside the browser.
+      That depends on the computer's graphics chip, not on anything you did. You can read every use case here and
+      follow along on the trainer's screen, then try it yourself later on another laptop.` + QUICK_FIXES;
   }
 }
 
