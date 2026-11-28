@@ -68,7 +68,7 @@ def _load_config() -> dict:
 PROVIDERS = {
     "groq":         {"base_url": "https://api.groq.com/openai/v1",                          "model": "openai/gpt-oss-20b",    "kind": "openai"},
     "openai":       {"base_url": "https://api.openai.com/v1",                               "model": "gpt-4o-mini",           "kind": "openai"},
-    "gemini":       {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.5-flash",      "kind": "openai"},
+    "gemini":       {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-flash-latest",   "kind": "openai"},
     "openrouter":   {"base_url": "https://openrouter.ai/api/v1",                            "model": "meta-llama/llama-3.1-8b-instruct", "kind": "openai"},
     "anthropic":    {"base_url": "https://api.anthropic.com/v1",                            "model": "claude-haiku-5-5",      "kind": "openai"},
     "ollama_cloud": {"base_url": "https://ollama.com",                                      "model": "gpt-oss:120b",          "kind": "ollama"},
