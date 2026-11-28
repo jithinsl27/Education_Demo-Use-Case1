@@ -2,6 +2,8 @@
 
 Hands-on AI demos for the classroom. Every demo runs on a **local model on your laptop** (no internet, no API key, no GPU) and can also use a **cloud model** when you're online. In the default `auto` mode it switches over automatically: if the Wi-Fi drops mid-demo, the next answer simply comes from the laptop.
 
+**🌐 No install? Try the browser playground:** https://jithinsl27.github.io/Education_Demo-Use-Case1/ — 8 Gen AI for Education demos where a small AI runs inside your browser (free, no key, no limit). Guided labs for faculty: [FACULTY_LABS.md](FACULTY_LABS.md).
+
 Inside: **5 demos · a course-assistant web app · 15 student tasks · 🎓 a completion certificate when you finish**
 
 ## What you need
