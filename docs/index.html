@@ -303,6 +303,17 @@ function showCert(){
     reportDownload("PDF");
   };
 }
+// Skills listed on the certificate (one per use case, same order).
+const SKILLS = [
+  "Using AI as a Socratic tutor, not an answer machine",
+  "Adapting explanations to any level or language",
+  "Creating quizzes and checking AI answer keys",
+  "Designing role-play activities with fact-checking",
+  "Drafting lesson plans with objectives and exit tickets",
+  "Giving rubric-based feedback on student work",
+  "Spotting bias in AI grading and feedback",
+  "Recognising hidden-instruction (prompt injection) risks",
+];
 let lastCert = null;
 const signature = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "signature.png"; });
 function reportDownload(format){
@@ -372,18 +383,21 @@ async function drawCert(name, org){
   x.fillStyle = "#4a5468";
   if (org) { fit(org, 28, W - 360); x.font = x.font.replace(/^/, "600 "); x.fillStyle = "#1d2433"; x.fillText(org, W / 2, 572); }
   x.fillStyle = "#4a5468"; x.font = `26px ${F}`;
-  x.fillText(`has successfully completed all ${USE_CASES.length} hands-on use cases of Generative AI in education`, W / 2, 618);
-  x.fillText("at the faculty training held at", W / 2, 655);
+  x.fillText("has successfully completed hands-on training in Generative AI for education", W / 2, 618);
+  x.fillText("held at", W / 2, 655);
   x.font = `700 28px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(VENUE, W / 2, 692);
-  x.font = `21px ${F}`; x.fillStyle = "#1d2433";
-  const names = USE_CASES.map(d => d.title), half = Math.ceil(names.length / 2), top = 740;
-  names.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 40 : 300, top + row * 30); });
+  x.font = `600 17px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("S K I L L S   G A I N E D", W / 2, 734);
+  const half = Math.ceil(SKILLS.length / 2), top = 766, colW = 540;
+  let fs = 21; x.font = `${fs}px ${F}`;
+  while (fs > 15 && SKILLS.some(t => x.measureText("✔  " + t).width > colW - 20)) { fs -= 1; x.font = `${fs}px ${F}`; }
+  x.fillStyle = "#1d2433";
+  SKILLS.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 20 : W / 2 - colW, top + row * 28); });
   x.textAlign = "center";
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const y = H - 150;
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 2;
   x.beginPath(); x.moveTo(230, y); x.lineTo(620, y); x.moveTo(W - 620, y); x.lineTo(W - 230, y); x.stroke();
-  const sig = await signature; if (sig) { const sh = 125, sw = sig.width * sh / sig.height; x.drawImage(sig, 425 - sw / 2, y + 6 - sh, sw, sh); }
+  const sig = await signature; if (sig) { const sh = 112, sw = sig.width * sh / sig.height; x.drawImage(sig, 425 - sw / 2, y + 6 - sh, sw, sh); }
   else { x.font = `italic 34px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Jithin S L", 425, y - 14); }
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Jithin S L · Trainer", 425, y + 34);
   x.font = `30px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(date, W - 425, y - 14);
