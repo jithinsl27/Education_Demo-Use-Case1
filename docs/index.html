@@ -107,6 +107,10 @@ footer{color:var(--muted);font-size:13.5px;padding:10px 24px 30px}
 
 <script type="module">
 const MOCK = new URLSearchParams(location.search).has("mock");   // test mode, no real model
+const VENUE = "Loyola ICAM College of Engineering & Technology";
+// Google Apps Script web app that logs certificate downloads and emails the trainer a daily digest
+// (see setup/certificate_log.gs). Leave empty to turn logging off.
+const REPORT_URL = new URLSearchParams(location.search).get("report") || "";
 const $ = s => document.querySelector(s);
 let engine = null, busy = false, stopRequested = false;
 const STORE = "genai-edu-progress-v1";
@@ -268,7 +272,9 @@ function showCert(){
     <p><b>${n} of ${total} completed</b></p>
     <ul class="list">${USE_CASES.map(d => `<li>${progress[d.id] ? '<span class="y">✔</span>' : '<span class="n">○</span>'} ${d.icon} ${d.title}</li>`).join("")}</ul>
     ${ok ? `<div class="fields" style="margin-top:14px"><div><label for="certName">Your full name (as it should appear)</label><input type="text" id="certName" maxlength="60" placeholder="e.g. Dr Anitha Kumar"></div>
-       <div><label for="certOrg">Institution (optional)</label><input type="text" id="certOrg" maxlength="80"></div></div>
+       <div><label for="certOrg">Institution you are from</label><input type="text" id="certOrg" maxlength="80" placeholder="e.g. St Joseph's College, Chennai"></div>
+       <div><label>Venue</label><input type="text" value="${esc(VENUE)}" disabled></div></div>
+       <p class="hint">When you download your certificate, your name, institution and certificate ID are shared with the trainer, Jithin S L, as a record of completion.</p>
        <div class="actions"><button class="primary" id="makeCert">Create certificate</button>
        <button class="ghost" id="dlPng" style="display:none">⬇ Download PNG</button>
        <button class="ghost" id="dlPdf" style="display:none">🖨 Print / Save as PDF</button></div>
@@ -277,28 +283,39 @@ function showCert(){
   history.replaceState(null, "", "#certificate");
   if (!ok) return;
   $("#makeCert").onclick = () => {
-    const name = $("#certName").value.trim();
+    const name = $("#certName").value.trim(), org = $("#certOrg").value.trim();
     if (!name) { $("#certName").focus(); return; }
-    drawCert(name, $("#certOrg").value.trim());
+    if (!org) { $("#certOrg").focus(); return; }
+    drawCert(name, org);
     $("#certCanvas").style.display = "block"; $("#dlPng").style.display = ""; $("#dlPdf").style.display = "";
   };
   $("#dlPng").onclick = () => {
     const a = document.createElement("a");
     a.download = "GenAI-Education-Certificate-" + $("#certName").value.trim().replace(/[^a-z0-9]+/gi, "_") + ".png";
     a.href = $("#certCanvas").toDataURL("image/png"); a.click();
+    reportDownload("PNG");
   };
   $("#dlPdf").onclick = () => {
     const w = window.open("", "_blank");
     if (!w) { alert("Please allow pop-ups to print the certificate."); return; }
     w.document.write(`<html><head><title>Certificate</title><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100%;display:block}</style></head><body><img src="${$("#certCanvas").toDataURL("image/png")}" onload="setTimeout(()=>print(),300)"></body></html>`);
     w.document.close();
+    reportDownload("PDF");
   };
+}
+let lastCert = null;
+function reportDownload(format){
+  if (!REPORT_URL || !lastCert) return;
+  const body = new URLSearchParams({...lastCert, format, venue: VENUE, usecases: `${Object.keys(progress).length}/${USE_CASES.length}`});
+  // no-cors: the browser can't read Apps Script's reply, but the row is still saved.
+  fetch(REPORT_URL, {method:"POST", mode:"no-cors", body}).catch(() => {});
 }
 async function certCode(name){
   const data = new TextEncoder().encode(name + "|" + Object.keys(progress).sort().join(",") + "|GenAI-Edu");
   const h = await crypto.subtle.digest("SHA-256", data).catch(() => null);
-  if (!h) return Math.abs([...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(16).toUpperCase();
-  return [...new Uint8Array(h)].slice(0, 5).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const tail = !h ? Math.abs([...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(16).toUpperCase()
+    : [...new Uint8Array(h)].slice(0, 4).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return "SLJ2026-" + tail;
 }
 async function drawCert(name, org){
   const c = $("#certCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
@@ -307,24 +324,28 @@ async function drawCert(name, org){
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 18; x.strokeRect(30, 30, W - 60, H - 60);
   x.strokeStyle = "#c9a227"; x.lineWidth = 4; x.strokeRect(62, 62, W - 124, H - 124);
   x.textAlign = "center"; x.fillStyle = "#1f2f6b";
-  x.font = `90px ${F}`; x.fillText("🎓", W / 2, 205);
-  x.font = `600 30px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("C E R T I F I C A T E   O F   C O M P L E T I O N", W / 2, 275);
-  x.font = `700 62px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Gen AI for Education", W / 2, 360);
-  x.font = `28px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Faculty Training · Hands-on Use Cases & Labs", W / 2, 408);
-  x.font = `26px ${F}`; x.fillText("This is to certify that", W / 2, 490);
-  let size = 78; x.font = `italic 700 ${size}px ${SERIF}`;
+  x.font = `86px ${F}`; x.fillText("🎓", W / 2, 185);
+  x.font = `600 30px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("C E R T I F I C A T E   O F   C O M P L E T I O N", W / 2, 250);
+  x.font = `700 62px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Gen AI for Education", W / 2, 330);
+  x.font = `28px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Faculty Training · Hands-on Use Cases & Labs", W / 2, 375);
+  x.font = `26px ${F}`; x.fillText("This is to certify that", W / 2, 450);
+  let size = 76; x.font = `italic 700 ${size}px ${SERIF}`;
   while (x.measureText(name).width > W - 360 && size > 40) { size -= 4; x.font = `italic 700 ${size}px ${SERIF}`; }
-  x.fillStyle = "#111827"; x.fillText(name, W / 2, 585);
-  x.strokeStyle = "#c9a227"; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 420, 612); x.lineTo(W / 2 + 420, 612); x.stroke();
-  x.font = `26px ${F}`; x.fillStyle = "#4a5468";
-  if (org) x.fillText(org, W / 2, 655);
-  x.fillText(`has successfully completed all ${USE_CASES.length} hands-on use cases of Generative AI in education:`, W / 2, org ? 710 : 680);
-  x.font = `22px ${F}`; x.fillStyle = "#1d2433";
-  const names = USE_CASES.map(d => d.title), half = Math.ceil(names.length / 2), top = org ? 760 : 730;
-  names.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 40 : 300, top + row * 36); });
+  x.fillStyle = "#111827"; x.fillText(name, W / 2, 540);
+  x.strokeStyle = "#c9a227"; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 420, 566); x.lineTo(W / 2 + 420, 566); x.stroke();
+  const fit = (t, f, max) => { let z = f; x.font = `${z}px ${F}`; while (x.measureText(t).width > max && z > 16) { z -= 1; x.font = `${z}px ${F}`; } };
+  x.fillStyle = "#4a5468";
+  if (org) { fit(org, 28, W - 360); x.font = x.font.replace(/^/, "600 "); x.fillStyle = "#1d2433"; x.fillText(org, W / 2, 610); }
+  x.fillStyle = "#4a5468"; x.font = `26px ${F}`;
+  x.fillText(`has successfully completed all ${USE_CASES.length} hands-on use cases of Generative AI in education`, W / 2, 660);
+  x.fillText("at the faculty training held at", W / 2, 700);
+  x.font = `700 28px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(VENUE, W / 2, 740);
+  x.font = `21px ${F}`; x.fillStyle = "#1d2433";
+  const names = USE_CASES.map(d => d.title), half = Math.ceil(names.length / 2), top = 795;
+  names.forEach((t, i) => { const col = i < half ? 0 : 1, row = i % half; x.textAlign = "left"; x.fillText("✔  " + t, col ? W / 2 + 40 : 300, top + row * 31); });
   x.textAlign = "center";
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const y = H - 170;
+  const y = H - 150;
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 2;
   x.beginPath(); x.moveTo(230, y); x.lineTo(620, y); x.moveTo(W - 620, y); x.lineTo(W - 230, y); x.stroke();
   x.font = `italic 34px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Jithin S L", 425, y - 14);
@@ -332,8 +353,9 @@ async function drawCert(name, org){
   x.font = `30px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(date, W - 425, y - 14);
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Date of completion", W - 425, y + 34);
   const code = await certCode(name);
+  lastCert = { name, org, certId: code, date };
   x.font = `18px ${F}`; x.fillStyle = "#8a93a6";
-  x.fillText(`Certificate ID: ${code}  ·  jithinsl27.github.io/Education_Demo-Use-Case1`, W / 2, H - 95);
+  x.fillText(`Certificate ID: ${code}  ·  jithinsl27.github.io/Education_Demo-Use-Case1`, W / 2, H - 82);
 }
 function values(){ const o = {}; for (const f of current.fields) o[f.id] = $("#f_" + f.id).value.trim(); return o; }
 
