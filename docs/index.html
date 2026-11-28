@@ -310,12 +310,13 @@ function reportDownload(format){
   // no-cors: the browser can't read Apps Script's reply, but the row is still saved.
   fetch(REPORT_URL, {method:"POST", mode:"no-cors", body}).catch(() => {});
 }
-async function certCode(name){
-  const data = new TextEncoder().encode(name + "|" + Object.keys(progress).sort().join(",") + "|GenAI-Edu");
+async function certCode(name, org){
+  // "SLJ2026 " + an 8-digit number made from the name and institution, so the same person
+  // always gets the same ID and different people almost never share one.
+  const data = new TextEncoder().encode(name.toLowerCase() + "|" + (org || "").toLowerCase() + "|GenAI-Edu");
   const h = await crypto.subtle.digest("SHA-256", data).catch(() => null);
-  const tail = !h ? Math.abs([...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)).toString(16).toUpperCase()
-    : [...new Uint8Array(h)].slice(0, 4).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return "SLJ2026-" + tail;
+  const n = h ? new DataView(h).getUint32(0) : Math.abs([...name + org].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7));
+  return "SLJ2026 " + String(n % 90000000 + 10000000);
 }
 async function drawCert(name, org){
   const c = $("#certCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
@@ -352,7 +353,7 @@ async function drawCert(name, org){
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Jithin S L · Trainer", 425, y + 34);
   x.font = `30px ${F}`; x.fillStyle = "#1f2f6b"; x.fillText(date, W - 425, y - 14);
   x.font = `600 22px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Date of completion", W - 425, y + 34);
-  const code = await certCode(name);
+  const code = await certCode(name, org);
   lastCert = { name, org, certId: code, date };
   x.font = `18px ${F}`; x.fillStyle = "#8a93a6";
   x.fillText(`Certificate ID: ${code}  ·  jithinsl27.github.io/Education_Demo-Use-Case1`, W / 2, H - 82);
