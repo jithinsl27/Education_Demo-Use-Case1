@@ -7,12 +7,21 @@ Set-Location (Join-Path $PSScriptRoot "..")
 function Say($m) { Write-Host "`n$m" -ForegroundColor Cyan }
 
 Say "1/4 Checking Python"
-$py = Get-Command python -ErrorAction SilentlyContinue   # works in Windows PowerShell 5.1 and PowerShell 7
-if (-not $py) { $py = Get-Command py -ErrorAction SilentlyContinue }
-if (-not $py) { Write-Host "Python 3.10+ is required: https://www.python.org/downloads/ (tick 'Add to PATH')"; exit 1 }
-& $py.Source -c "import sys; sys.exit(sys.version_info < (3,10))"
-if ($LASTEXITCODE -ne 0) { Write-Host "Python 3.10+ is required."; exit 1 }
-& $py.Source --version
+# Prefer the "py" launcher; skip the fake python.exe that only opens the Microsoft Store.
+$pyExe = $null; $pyArgs = @()
+if (Get-Command py -ErrorAction SilentlyContinue) { $pyExe = "py"; $pyArgs = @("-3") }
+else {
+  $c = Get-Command python -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike "*WindowsApps*" } | Select-Object -First 1
+  if ($c) { $pyExe = $c.Source }
+}
+if ($pyExe) { & $pyExe @pyArgs -c "import sys; sys.exit(sys.version_info < (3,10))" 2>$null }
+if (-not $pyExe -or $LASTEXITCODE -ne 0) {
+  Write-Host "Python 3.10+ not found. Install it with:" -ForegroundColor Yellow
+  Write-Host "   winget install -e --id Python.Python.3.12"
+  Write-Host "then CLOSE this window, open a new PowerShell and run this script again."
+  exit 1
+}
+& $pyExe @pyArgs --version
 
 Say "2/4 Checking Ollama"
 if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
@@ -38,4 +47,5 @@ if (-not (Test-Path config.env)) { Copy-Item config.example.env config.env; Writ
 else { Write-Host "config.env already exists" }
 
 $ErrorActionPreference = "Continue"
-& $py.Source setup\check_setup.py
+& $pyExe @pyArgs setup\check_setup.py
+Write-Host "`nRun the demos with:  $pyExe $($pyArgs -join ' ') demos\01_chat_offline.py" -ForegroundColor Green

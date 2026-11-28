@@ -34,7 +34,7 @@ The script picks the right model for your RAM, downloads it, creates `config.env
 python demos/01_chat_offline.py
 ```
 
-(On macOS/Linux use `python3` if `python` isn't found.)
+(On macOS/Linux use `python3` if `python` isn't found. On Windows, if you see *"Python was not found"*, install it with `winget install -e --id Python.Python.3.12`, open a **new** PowerShell window, and use `py` instead of `python`, e.g. `py demos\01_chat_offline.py`.)
 
 ## The demos
 
