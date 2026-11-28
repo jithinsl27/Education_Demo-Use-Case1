@@ -72,6 +72,8 @@ PROVIDERS = {
     "openrouter":   {"base_url": "https://openrouter.ai/api/v1",                            "model": "meta-llama/llama-3.1-8b-instruct", "kind": "openai"},
     "anthropic":    {"base_url": "https://api.anthropic.com/v1",                            "model": "claude-haiku-5-5",      "kind": "openai"},
     "ollama_cloud": {"base_url": "https://ollama.com",                                      "model": "gpt-oss:120b",          "kind": "ollama"},
+    # No API key: big models on Ollama's servers, through the Ollama app after `ollama signin`
+    "ollama_signin": {"base_url": "LOCAL",                                                  "model": "gpt-oss:20b-cloud",     "kind": "ollama", "no_key": True},
     "custom":       {"base_url": "",                                                        "model": "",                      "kind": "openai"},
 }
 
@@ -145,7 +147,10 @@ class LLM:
             raise LLMError(f"Unknown ONLINE_PROVIDER '{self.provider}'. Choose: {', '.join(PROVIDERS)}")
         preset = PROVIDERS[self.provider]
         self.online_kind = preset["kind"]
+        self.online_no_key = preset.get("no_key", False)
         self.online_base = (self.cfg.get("ONLINE_BASE_URL") or preset["base_url"]).rstrip("/")
+        if self.online_base == "LOCAL":
+            self.online_base = self.ollama_host
         self.online_model = online_model or self.cfg.get("ONLINE_MODEL") or preset["model"]
         self.api_key = self.cfg.get("ONLINE_API_KEY", "").strip()
         self.online_timeout = float(self.cfg.get("ONLINE_TIMEOUT", "20"))
@@ -160,10 +165,11 @@ class LLM:
 
     # ---------------------------------------------------------------- status helpers
     def online_configured(self) -> bool:
-        return bool(self.api_key and self.online_base and self.online_model)
+        return bool((self.api_key or self.online_no_key) and self.online_base and self.online_model)
 
     def internet_ok(self, timeout: float = 2.5) -> bool:
-        u = urllib.parse.urlparse(self.online_base or "https://1.1.1.1")
+        u = urllib.parse.urlparse("https://ollama.com" if self.online_no_key
+                                  else (self.online_base or "https://1.1.1.1"))
         host = u.hostname or "1.1.1.1"
         port = u.port or (80 if u.scheme == "http" else 443)
         try:
@@ -308,12 +314,27 @@ class LLM:
 
     def _stream_online(self, messages, temperature, max_tokens) -> Iterator[str]:
         if not self.online_configured():
-            raise LLMError("no ONLINE_API_KEY set in config.env")
-        headers = {"Authorization": f"Bearer {self.api_key}"}
+            raise LLMError("no ONLINE_API_KEY set in config.env (or use ONLINE_PROVIDER=ollama_signin)")
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         if self.online_kind == "ollama":
             options = {"temperature": temperature}
             if max_tokens:
-                options["num_predict"] = max_tokens
+                options["num_predict"] = max(max_tokens, 1024) if "gpt-oss" in self.online_model else max_tokens
+            if self.online_no_key:
+                if not self.ollama_ok():
+                    raise LLMError("the Ollama app is not running (needed for ollama_signin)")
+                try:
+                    yield from self._ollama_chat(self._local, self.online_base, self.online_model,
+                                                 messages, options, {}, max(self.online_timeout, 60))
+                except LLMError as e:
+                    msg = str(e).lower()
+                    if "401" in msg or "403" in msg or "unauthorized" in msg or "sign" in msg:
+                        raise LLMError("not signed in to Ollama - run:  ollama signin") from e
+                    if "not installed" in msg or "not found" in msg:
+                        raise LLMError(f"cloud model '{self.online_model}' not available - run:  "
+                                       f"ollama pull {self.online_model}") from e
+                    raise
+                return
             yield from self._ollama_chat(self._web, self.online_base, self.online_model, messages,
                                          options, headers, self.online_timeout)
             return

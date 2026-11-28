@@ -81,7 +81,7 @@ def main():
     else:
         row(True, "Provider / model", f"{llm.provider} / {llm.online_model}")
         net = llm.internet_ok()
-        row(net, "Internet reachable", llm.online_base, warn=True)
+        row(net, "Internet reachable", "https://ollama.com" if llm.online_no_key else llm.online_base, warn=True)
         if net and not quick:
             online_ok = test(LLM(mode="online", quiet=True), "Online")
 
