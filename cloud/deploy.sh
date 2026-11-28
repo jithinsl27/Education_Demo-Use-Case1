@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Deploy the training AI server to Google Cloud Run. Run it in Google Cloud Shell:
-#   cd Education_Demo-Use-Case1/cloud && bash deploy.sh          (GPU, recommended)
-#   bash deploy.sh cpu                                            (CPU only, cheaper, slower)
+#   cd Education_Demo-Use-Case1/cloud && bash deploy.sh          (CPU only, no GPU needed)
+#   bash deploy.sh gpu                                            (with an NVIDIA L4 GPU, faster)
 # Settings you can change before running, e.g.  REGION=us-central1 bash deploy.sh
 set -euo pipefail
 
-MODE="${1:-gpu}"
+MODE="${1:-cpu}"
 PROJECT="${PROJECT:-$(gcloud config get-value project 2>/dev/null)}"
 REGION="${REGION:-asia-southeast1}"                     # Singapore: L4 GPUs, close to India
 SERVICE="${SERVICE:-genai-edu-ai}"
@@ -22,20 +22,25 @@ rm -rf site && mkdir site && cp ../docs/index.html ../docs/signature.png site/
 
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
 
-if [ "$MODE" = "cpu" ]; then
-  MODEL="${MODEL:-gemma3:1b}"
-  HW=(--cpu 8 --memory 16Gi --concurrency 8)
-else
+if [ "$MODE" = "gpu" ]; then
   MODEL="${MODEL:-gemma3:4b}"
-  HW=(--gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 8 --memory 32Gi --concurrency 16)
+  PARALLEL=8
+  HW=(--gpu 1 --gpu-type nvidia-l4 --no-gpu-zonal-redundancy --cpu 8 --memory 32Gi
+      --concurrency 16 --max-instances 1 --no-cpu-throttling)
+else
+  # CPU only: several small copies share the room's requests; each answers 2 at a time.
+  MODEL="${MODEL:-gemma3:1b}"
+  PARALLEL=2
+  HW=(--cpu 8 --memory 8Gi --concurrency 4 --max-instances "${MAX_INSTANCES:-5}" --cpu-boost)
 fi
+echo "$MODEL" > model.txt
 
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT" --region "$REGION" --source . --quiet \
-  --allow-unauthenticated --no-cpu-throttling \
-  --min-instances 0 --max-instances 1 --timeout 600 \
+  --allow-unauthenticated \
+  --min-instances 0 --timeout 600 \
   "${HW[@]}" \
-  --set-env-vars "^@^MODEL=$MODEL@ALLOWED_ORIGINS=$ORIGINS@OPEN_WINDOW=$OPEN_WINDOW"
+  --set-env-vars "^@^MODEL=$MODEL@OLLAMA_NUM_PARALLEL=$PARALLEL@ALLOWED_ORIGINS=$ORIGINS@OPEN_WINDOW=$OPEN_WINDOW"
 
 URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
 echo

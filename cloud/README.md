@@ -3,7 +3,8 @@
 One Cloud Run service that runs the AI model (Ollama + Gemma 3) **and** the playground page.
 Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
 
-- **Model:** gemma3:4b on an NVIDIA L4 GPU (or gemma3:1b with `deploy.sh cpu`).
+- **Model:** gemma3:1b on CPU only, no GPU needed. Cloud Run starts up to 5 copies when many
+  people use it at once. (Optional: `bash deploy.sh gpu` for gemma3:4b on an NVIDIA L4 GPU.)
 - **Who can use it:** anyone with the link, no sign-in.
 - **Open hours:** 28 Nov 2026, 9:00 AM to 9:00 PM India time. Outside that window the page
   still opens, but the AI politely says when it opens or that the session has ended.
@@ -25,7 +26,7 @@ Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
    bash deploy.sh
    ```
 
-   If it asks to authorize Cloud Shell, click **Authorize**. Building takes 10 to 15
+   If it asks to authorize Cloud Shell, click **Authorize**. Building takes about 10
    minutes the first time, because the AI model is packed into the server.
 3. At the end it prints your link, like `https://genai-edu-ai-xxxxxxxx.asia-southeast1.run.app`.
    **That link is the web app to give to faculty.**
@@ -43,15 +44,18 @@ Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
 | Close it completely (no one can reach it) | `bash stop.sh` |
 | Open it again for a new session | `OPEN_WINDOW="2026-12-05T10:00+05:30/2026-12-05T13:00+05:30" bash open.sh` |
 | Update after changes on GitHub | `git pull && bash deploy.sh` |
-| CPU only (no GPU, cheaper, slower with many users) | `bash deploy.sh cpu` |
+| Use a GPU instead (faster, costs more) | `bash deploy.sh gpu` |
+| Allow more copies for a big room (default 5) | `MAX_INSTANCES=8 bash deploy.sh` |
 | Delete everything | `gcloud run services delete genai-edu-ai --region asia-southeast1` |
 
 ## If something goes wrong
 
-- **"GPU quota" or "not allowed" error:** try another region, e.g.
-  `REGION=us-central1 bash deploy.sh`, or deploy without a GPU: `bash deploy.sh cpu`.
+- **"GPU quota" or "not allowed" error (only with `gpu`):** try another region, e.g.
+  `REGION=us-central1 bash deploy.sh gpu`, or use the default CPU version: `bash deploy.sh`.
+- **Answers are slow with a full room:** that's CPU queuing. Allow more copies:
+  `MAX_INSTANCES=8 bash deploy.sh`.
 - **"allow-unauthenticated" / permission error:** your organization blocks public links.
   Use a personal Google Cloud project, or ask your admin to allow public Cloud Run services.
 - **Page says "opens at ...":** that's the time window working. To change it, run
   `OPEN_WINDOW="START/END" bash open.sh` with your times.
-- **Slow first answer:** the server was asleep. Wait up to a minute; later answers are fast.
+- **Slow first answer:** the server was asleep. Wait up to a minute; later answers come quicker.

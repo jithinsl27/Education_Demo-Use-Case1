@@ -10,11 +10,11 @@ ENV OLLAMA_HOST=127.0.0.1:11434 \
     OLLAMA_NUM_PARALLEL=8 \
     OLLAMA_MAX_QUEUE=64
 
-# Bake both models into the image so a cold start needs no download.
-# gemma3:4b is used with a GPU, gemma3:1b on CPU-only (choose with the MODEL setting).
+# Bake the chosen model into the image so a cold start needs no download.
+# deploy.sh writes the model name into model.txt (gemma3:1b on CPU, gemma3:4b with a GPU).
+COPY model.txt /tmp/model.txt
 RUN ollama serve & sleep 5 \
- && ollama pull gemma3:4b \
- && ollama pull gemma3:1b \
+ && ollama pull "$(cat /tmp/model.txt)" \
  && pkill ollama || true
 
 COPY gateway.py start.sh /app/
