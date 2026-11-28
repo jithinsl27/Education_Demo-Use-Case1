@@ -10,7 +10,7 @@ PROJECT="${PROJECT:-$(gcloud config get-value project 2>/dev/null)}"
 REGION="${REGION:-asia-southeast1}"                     # Singapore: L4 GPUs, close to India
 SERVICE="${SERVICE:-genai-edu-ai}"
 ORIGINS="${ORIGINS:-https://jithinsl27.github.io}"       # only the playground may use it
-OPEN_WINDOW="${OPEN_WINDOW:-2026-11-28T14:00+05:30/2026-11-28T18:00+05:30}"   # 2-6 PM India time
+OPEN_WINDOW="${OPEN_WINDOW:-2026-11-28T09:00+05:30/2026-11-28T21:00+05:30}"   # 9 AM-9 PM India time
 
 if [ -z "$PROJECT" ]; then
   echo "No Google Cloud project selected. Run:  gcloud config set project YOUR_PROJECT_ID"; exit 1

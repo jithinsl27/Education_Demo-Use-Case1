@@ -4,7 +4,7 @@ One Cloud Run service that runs the AI model (Ollama + Gemma 3) **and** the play
 Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
 
 - **Model:** gemma3:4b on an NVIDIA L4 GPU (or gemma3:1b with `deploy.sh cpu`).
-- **Open hours:** 28 Nov 2026, 2:00 PM to 6:00 PM India time. Outside that window the page
+- **Open hours:** 28 Nov 2026, 9:00 AM to 9:00 PM India time. Outside that window the page
   still opens, but the AI politely says when it opens or that the session has ended.
 - **Cost:** you pay only while it's running. It switches itself off (scales to zero) after
   it has been idle for a while, and nobody can use it outside the open hours.
@@ -31,7 +31,7 @@ Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
 
 ## On the day
 
-- About 10 minutes before 2 PM, open the link yourself and click **Load AI model**. The
+- About 10 minutes before your session, open the link yourself and click **Load AI model**. The
   first load wakes the server, which can take up to a minute. Then run one use case.
 - Share the link with faculty (Google Meet chat, WhatsApp, etc.).
 
@@ -51,6 +51,6 @@ Faculty open one link in any browser. Nothing to install, no WebGPU, no API key.
   `REGION=us-central1 bash deploy.sh`, or deploy without a GPU: `bash deploy.sh cpu`.
 - **"allow-unauthenticated" / permission error:** your organization blocks public links.
   Use a personal Google Cloud project, or ask your admin to allow public Cloud Run services.
-- **Page says "opens at 2:00 PM":** that's the time window working. To change it, run
+- **Page says "opens at ...":** that's the time window working. To change it, run
   `OPEN_WINDOW="START/END" bash open.sh` with your times.
 - **Slow first answer:** the server was asleep. Wait up to a minute; later answers are fast.
