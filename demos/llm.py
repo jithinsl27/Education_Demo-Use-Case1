@@ -384,7 +384,8 @@ class LLM:
     @staticmethod
     def _post(opener, url, body, headers, timeout, model=None):
         req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", **headers})
+                                     headers={"Content-Type": "application/json",
+                                              "User-Agent": "EducationDemoKit/1.0", **headers})
         try:
             return opener.open(req, timeout=timeout)
         except urllib.error.HTTPError as e:

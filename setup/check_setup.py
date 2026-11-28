@@ -38,7 +38,10 @@ def test(llm: LLM, name: str) -> bool:
         row(True, f"{name} test answer", f"'{out[:30]}' in {time.time() - t:.1f}s · {llm.label()}")
         return True
     except LLMError as e:
-        row(False, f"{name} test answer", str(e).splitlines()[0], warn=(name == "Online"))
+        lines = [l.strip() for l in str(e).splitlines() if l.strip()]
+        reason = next((l.split(":", 1)[1].strip() for l in lines if l.lower().startswith(name.lower() + ":")),
+                      lines[0] if lines else "unknown error")
+        row(False, f"{name} test answer", reason, warn=(name == "Online"))
         return False
 
 
