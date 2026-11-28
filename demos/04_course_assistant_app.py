@@ -27,6 +27,7 @@ INDEX = Index()
 DEFAULT_MODE = mode_from_argv() or LLM(quiet=True).mode
 _clients: dict[str, LLM] = {}
 _lock = threading.Lock()
+_cut = {"on": False}  # simulated internet cut, shared by all clients
 
 
 def client(mode: str) -> LLM:
@@ -34,7 +35,10 @@ def client(mode: str) -> LLM:
     with _lock:
         if mode not in _clients:
             _clients[mode] = LLM(mode=mode, quiet=True)
-        return _clients[mode]
+        c = _clients[mode]
+        if c.simulated_cut != _cut["on"]:
+            c.simulate_cut(_cut["on"])
+        return c
 
 
 SYSTEM = """You are the friendly AI course assistant for AI101 (Introduction to AI).
@@ -77,7 +81,8 @@ class Handler(BaseHTTPRequestHandler):
                 "offline_ready": llm.ollama_ok() and bool(llm.installed_models()),
                 "offline_model": llm.offline_model,
                 "online_configured": llm.online_configured(),
-                "online_ready": llm.online_configured() and llm.internet_ok(),
+                "online_ready": llm.online_configured() and llm.internet_ok() and not _cut["on"],
+                "cut": _cut["on"],
                 "online_model": f"{llm.provider}/{llm.online_model}",
                 "auto_next": llm.plan()[0],
                 "sections": len(INDEX.chunks),
@@ -86,6 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def do_POST(self):
+        if self.path == "/api/cut":
+            _cut["on"] = not _cut["on"]
+            return self._json({"cut": _cut["on"]})
         if self.path != "/api/chat":
             return self._json({"error": "not found"}, 404)
         try:
@@ -185,6 +193,8 @@ form{display:flex;gap:10px;padding:12px 20px 20px;max-width:860px;width:100%;mar
 textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;background:var(--card);color:var(--ink);height:52px}
 form button{border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:0 20px;cursor:pointer}
 form button:disabled{opacity:.5}
+.cutbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+.cutbtn.on{background:var(--warn);color:#fff;border-color:var(--warn)}
 .empty{color:var(--muted);text-align:center;margin-top:8vh}
 </style></head><body>
 <header>
@@ -192,6 +202,7 @@ form button:disabled{opacity:.5}
   <div class="seg" id="seg">
     <button data-m="auto">⚡ Auto</button><button data-m="online">🌐 Online</button><button data-m="offline">💻 Offline</button>
   </div>
+  <button id="cut" class="cutbtn" title="Pretend the internet dropped - safe on a video call">✂️ Cut internet</button>
   <div class="status"><span><i class="dot" id="dOff"></i><span id="tOff">Offline</span></span><span><i class="dot" id="dOn"></i><span id="tOn">Online</span></span></div>
 </header>
 <main id="log"><div class="empty" id="empty">Ask about deadlines, grading, AI policy, or any week's topic.<br>Switch <b>Online / Offline</b> at any time — each answer shows which model replied.</div></main>
@@ -213,6 +224,7 @@ async function status(){
   try{
     const s = await (await fetch('/api/status')).json();
     if(!mode) setMode(s.default_mode);
+    $('cut').classList.toggle('on', s.cut); $('cut').textContent = s.cut ? '🔌 Restore internet' : '✂️ Cut internet';
     $('dOff').className = 'dot ' + (s.offline_ready ? 'ok' : 'bad'); $('tOff').textContent = 'Offline · ' + s.offline_model;
     $('dOn').className = 'dot ' + (s.online_ready ? 'ok' : 'bad');
     $('tOn').textContent = s.online_configured ? 'Online · ' + s.online_model : 'Online · no API key';
@@ -251,6 +263,7 @@ async function ask(text){
      + (sources.length ? '<br>📎 ' + sources.map(esc).join(' &nbsp;·&nbsp; ') : '');
   busy = false; $('send').disabled = false; $('q').focus(); status();
 }
+$('cut').onclick = async () => { await fetch('/api/cut', {method:'POST'}); status(); };
 $('f').onsubmit = e => { e.preventDefault(); ask($('q').value); };
 $('q').onkeydown = e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); ask($('q').value); } };
 </script></body></html>"""

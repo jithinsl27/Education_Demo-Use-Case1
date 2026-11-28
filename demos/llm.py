@@ -157,6 +157,7 @@ class LLM:
         self.online_timeout = float(self.cfg.get("ONLINE_TIMEOUT", "20"))
 
         self._online_down_until = 0.0
+        self.simulated_cut = False   # pretend the internet is down (safe during a video call)
         self.last_backend: str | None = None   # "online" / "offline" - who answered last
         self.last_model: str | None = None
 
@@ -226,6 +227,11 @@ class LLM:
         if b == "online":
             return f"🌐 online · {self.provider}/{self.online_model}"
         return f"💻 offline · {self.offline_model}"
+
+    def simulate_cut(self, on: bool) -> None:
+        """Pretend the internet dropped (on) or came back (off), without touching the real Wi-Fi."""
+        self.simulated_cut = on
+        self._online_down_until = 0.0
 
     def set_mode(self, mode: str) -> None:
         if mode not in ("auto", "online", "offline"):
@@ -314,6 +320,8 @@ class LLM:
                                      headers={}, timeout=300, keep_alive=self.keep_alive)
 
     def _stream_online(self, messages, temperature, max_tokens) -> Iterator[str]:
+        if self.simulated_cut:
+            raise LLMError("internet cut (simulated for the demo)")
         if not self.online_configured():
             raise LLMError("no ONLINE_API_KEY set in config.env (or use ONLINE_PROVIDER=ollama_signin)")
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}

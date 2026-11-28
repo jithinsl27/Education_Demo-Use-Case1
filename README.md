@@ -75,6 +75,16 @@ Every demo accepts `--online`, `--offline` or `--auto`, e.g. `python demos/05_op
 4. Want students to use the web app on their phones? `python demos/04_course_assistant_app.py --share` prints a link for anyone on the same Wi-Fi.
 5. Showing the certificate before finishing the demos: `python demos/06_certificate.py --preview`.
 
+## Presenting on Google Meet, Zoom or Teams
+
+- **Don't switch Wi-Fi off** - you'd drop the call. Show the fallback with a *simulated* cut instead:
+  - Demo 01: type `/cut` (online model "loses internet", the next answer comes from the laptop), then `/restore`.
+  - Demo 04 web app: click **✂️ Cut internet** / **🔌 Restore internet** at the top.
+- Share a **single window** (terminal or browser tab), not your whole screen, and never open `config.env` while sharing - it holds your API key.
+- Remote attendees can't open `localhost` links; they watch your shared screen. (`--share` only works on the same Wi-Fi.)
+- Close other heavy apps: the local model and the video call share the laptop's CPU. `gemma3:1b` is the safest choice.
+- Turn on Windows "Do not disturb" so notifications don't pop up on the shared screen.
+
 ## Use your own course material
 
 Replace the files in `course/` with your own `.md` or `.txt` notes (use `##` headings to split them into sections). Demos 04 and 05 pick them up automatically.

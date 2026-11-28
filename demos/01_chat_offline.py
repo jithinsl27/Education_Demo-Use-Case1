@@ -8,7 +8,11 @@ Demo 01 - Chat with an AI running on YOUR laptop.
 Live-demo trick: start chatting, then switch Wi-Fi OFF. In auto mode the next
 answer comes from the local model - same conversation, no restart.
 
-Commands while chatting:  /online  /offline  /auto  /status  /clear  /quit
+Commands while chatting:  /online  /offline  /auto  /cut  /restore  /status  /clear  /quit
+
+On a video call (Google Meet, Zoom, Teams) don't switch Wi-Fi off - you'd drop the call.
+Type /cut instead: the online model "loses internet", auto mode falls back to the laptop,
+and /restore brings it back.
 """
 
 from llm import LLM, LLMError, banner, mode_from_argv, GREEN, CYAN, DIM, RED, RESET
@@ -21,7 +25,7 @@ SYSTEM = ("You are a friendly teaching assistant for a classroom demo. "
 def main() -> None:
     llm = LLM(mode=mode_from_argv())
     banner("Demo 01 · Chat with an AI on your own laptop", llm)
-    print(f"{DIM}Commands: /online /offline /auto /status /clear /quit"
+    print(f"{DIM}Commands: /online /offline /auto /cut /restore /status /clear /quit"
           f"\nTry: 'Explain what a neural network is to a 12-year-old'{RESET}\n")
 
     history = [{"role": "system", "content": SYSTEM}]
@@ -40,6 +44,10 @@ def main() -> None:
         if cmd in ("/online", "/offline", "/auto"):
             llm.set_mode(cmd[1:])
             print(f"{DIM}Mode → {llm.mode}. Next answer from: {llm.label(llm.plan()[0])}{RESET}\n")
+            continue
+        if cmd in ("/cut", "/restore"):
+            llm.simulate_cut(cmd == "/cut")
+            print(f"{DIM}{'✂️  Internet cut (simulated) - the next answer must come from the laptop.' if cmd == '/cut' else '🔌 Internet restored (simulated).'}{RESET}\n")
             continue
         if cmd == "/status":
             print(f"{DIM}Mode: {llm.mode} | online configured: {llm.online_configured()} | "
