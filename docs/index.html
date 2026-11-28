@@ -319,6 +319,39 @@ async function certCode(name, org){
   const n = h ? new DataView(h).getUint32(0) : Math.abs([...name + org].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7));
   return "SLJ2026 " + String(n % 90000000 + 10000000);
 }
+/* Original emblem: navy seal, gold ring, open book with a small AI network above it. */
+function drawLogo(x, cx, cy, r){
+  const NAVY = "#1f2f6b", GOLD = "#c9a227", LIGHT = "#fffdf7";
+  x.save();
+  x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = NAVY; x.fill();
+  x.beginPath(); x.arc(cx, cy, r - 7, 0, Math.PI * 2); x.strokeStyle = GOLD; x.lineWidth = 3; x.stroke();
+  for (let i = 0; i < 24; i++) {               // small gold dots around the ring, like a seal
+    const a = i / 24 * Math.PI * 2; x.beginPath();
+    x.arc(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14), 1.6, 0, Math.PI * 2); x.fillStyle = GOLD; x.fill();
+  }
+  const k = r / 64, by = cy + 14 * k;           // open book
+  for (const side of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(cx, by - 6 * k);
+    x.quadraticCurveTo(cx + side * 16 * k, by - 14 * k, cx + side * 32 * k, by - 9 * k);
+    x.lineTo(cx + side * 32 * k, by + 18 * k);
+    x.quadraticCurveTo(cx + side * 16 * k, by + 12 * k, cx, by + 20 * k);
+    x.closePath(); x.fillStyle = LIGHT; x.fill();
+    x.strokeStyle = GOLD; x.lineWidth = 1.5; x.stroke();
+    for (let l = 0; l < 3; l++) {               // text lines on the pages
+      x.beginPath(); const yy = by + (l * 7 - 1) * k;
+      x.moveTo(cx + side * 8 * k, yy); x.lineTo(cx + side * 25 * k, yy - 2 * k);
+      x.strokeStyle = "#9aa6c8"; x.lineWidth = 1.4; x.stroke();
+    }
+  }
+  const nodes = [[-26, -18], [-13, -33], [13, -33], [26, -18], [0, -22]].map(([dx, dy]) => [cx + dx * k, cy + dy * k]);
+  x.strokeStyle = GOLD; x.lineWidth = 2;
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [4, 0], [4, 1], [4, 2], [4, 3]]) {
+    x.beginPath(); x.moveTo(...nodes[a]); x.lineTo(...nodes[b]); x.stroke();
+  }
+  for (const [nx, ny] of nodes) { x.beginPath(); x.arc(nx, ny, 4.5 * k, 0, Math.PI * 2); x.fillStyle = GOLD; x.fill(); }
+  x.restore();
+}
 async function drawCert(name, org){
   const c = $("#certCanvas"), x = c.getContext("2d"), W = c.width, H = c.height;
   const F = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
@@ -326,7 +359,7 @@ async function drawCert(name, org){
   x.strokeStyle = "#1f2f6b"; x.lineWidth = 18; x.strokeRect(30, 30, W - 60, H - 60);
   x.strokeStyle = "#c9a227"; x.lineWidth = 4; x.strokeRect(62, 62, W - 124, H - 124);
   x.textAlign = "center"; x.fillStyle = "#1f2f6b";
-  x.font = `86px ${F}`; x.fillText("🎓", W / 2, 170);
+  drawLogo(x, W / 2, 138, 60);
   x.font = `600 30px ${F}`; x.fillStyle = "#8a6d12"; x.fillText("C E R T I F I C A T E   O F   C O M P L E T I O N", W / 2, 232);
   x.font = `700 62px ${SERIF}`; x.fillStyle = "#1f2f6b"; x.fillText("Gen AI for Education", W / 2, 310);
   x.font = `28px ${F}`; x.fillStyle = "#4a5468"; x.fillText("Faculty Training · Hands-on Use Cases & Labs", W / 2, 352);
@@ -358,7 +391,7 @@ async function drawCert(name, org){
   const code = await certCode(name, org);
   lastCert = { name, org, certId: code, date };
   x.font = `18px ${F}`; x.fillStyle = "#8a93a6";
-  x.fillText(`Certificate ID: ${code}  ·  jithinsl27.github.io/Education_Demo-Use-Case1`, W / 2, H - 82);
+  x.font = `600 19px ${F}`; x.fillText(`Certificate ID: ${code}`, W / 2, H - 82);
 }
 function values(){ const o = {}; for (const f of current.fields) o[f.id] = $("#f_" + f.id).value.trim(); return o; }
 
