@@ -1,0 +1,2 @@
+# Upload everything needed to build (including site/, which .gitignore excludes)
+__pycache__/

@@ -86,6 +86,7 @@ footer{color:var(--muted);font-size:13.5px;padding:10px 24px 30px}
       <option value="Qwen2.5-1.5B-Instruct">⚖️ Balanced: Qwen 2.5 1.5B (~1.6 GB)</option>
       <option value="Llama-3.2-3B-Instruct">🧠 Best: Llama 3.2 3B (~2.3 GB, 8 GB+ RAM)</option>
       <optgroup label="💻 Ollama on this computer (no WebGPU needed)" id="ollamaGroup"></optgroup>
+      <optgroup label="☁️ Trainer's cloud (works on any computer)" id="cloudGroup"></optgroup>
     </select>
     <button class="primary" id="load">Load AI model</button>
     <span class="pill" id="state">Not loaded</span>
@@ -111,6 +112,9 @@ const VENUE = "Loyola ICAM College of Engineering & Technology";
 // Google Apps Script web app that logs certificate downloads and emails the trainer a daily digest
 // (see setup/certificate_log.gs). Leave empty to turn logging off.
 const REPORT_URL = new URLSearchParams(location.search).get("report") || "";
+// Trainer's AI server on Google Cloud Run (see cloud/README.md). Empty = no cloud option.
+const SAME_ORIGIN_CLOUD = !!document.querySelector('meta[name="cloud-ai"]');   // page served by the cloud server
+const CLOUD_URL = SAME_ORIGIN_CLOUD ? location.origin : (new URLSearchParams(location.search).get("cloud") || "").replace(/\/$/, "");
 const $ = s => document.querySelector(s);
 let engine = null, busy = false, stopRequested = false, webllmId = null;
 const STORE = "genai-edu-progress-v1";
@@ -495,13 +499,17 @@ async function ollamaModels(){
     catch { return {state:"off"}; }
   }
 }
-function ollamaEngine(model){
+function ollamaEngine(model, base = OLLAMA){
   let ctrl = null;
   return { interruptGenerate(){ ctrl?.abort(); }, chat:{ completions:{ async create({messages, temperature, max_tokens}){
     ctrl = new AbortController();
-    const r = await fetch(OLLAMA + "/api/chat", {method:"POST", signal: ctrl.signal, headers:{"Content-Type":"application/json"},
+    const r = await fetch(base + "/api/chat", {method:"POST", signal: ctrl.signal, headers:{"Content-Type":"application/json"},
       body: JSON.stringify({model, messages, stream:true, keep_alive:"30m", options:{temperature, num_predict:max_tokens}})});
-    if (!r.ok) throw new Error("Ollama said HTTP " + r.status + (r.status === 404 ? ` (model not found: run  ollama pull ${model})` : ""));
+    if (!r.ok) {
+      const why = await r.json().then(j => j.error).catch(() => "");
+      if (why) throw new Error(why);
+      throw new Error((base === OLLAMA ? "Ollama" : "The cloud AI") + " said HTTP " + r.status + (r.status === 404 && base === OLLAMA ? ` (model not found: run  ollama pull ${model})` : ""));
+    }
     const reader = r.body.getReader(), dec = new TextDecoder();
     return (async function*(){
       let buf = "";
@@ -535,9 +543,32 @@ if (oll.state === "ok" && oll.names.length) {
   if (!gpuOK) $("#model").value = "ollama:" + (oll.names.find(n => /gemma3:1b|llama3\.2:1b/.test(n)) || oll.names[0]);
 } else $("#ollamaGroup").remove();
 
+let cloud = {state:"none"};
+if (CLOUD_URL) {
+  try {
+    const r = await fetch(CLOUD_URL + "/api/tags", {signal: AbortSignal.timeout(8000)});
+    const j = await r.json();
+    cloud = {state: j.open === false ? "closed" : "ok", message: j.message || "", model: j.models?.[0]?.name || "AI"};
+  } catch { cloud = {state:"sleeping", model:"AI"}; }   // Cloud Run may be waking up; Load will wait for it
+  $("#cloudGroup").innerHTML = `<option value="cloud:">☁️ Trainer's cloud AI${cloud.model !== "AI" ? " (" + esc(cloud.model) + ")" : ""}: works on any computer</option>`;
+  if (!gpuOK || SAME_ORIGIN_CLOUD) $("#model").value = "cloud:";
+  if (SAME_ORIGIN_CLOUD) {
+    $(".sub").innerHTML = "Free hands-on demos for teachers. No account, no API key and nothing to install: just click <b>Load AI model</b>.";
+    if (gpuOK && cloud.state === "closed") { const n = $("#gpuNotice"); n.style.display = ""; n.style.background = "#eef3ff"; n.style.color = "#1e3a8a"; n.style.borderColor = "#b8c8f5";
+      n.innerHTML = `<b>☁️ ${esc(cloud.message)}</b> Until then, you can read every use case.`; }
+  }
+} else $("#cloudGroup").remove();
+
 if (!gpuOK) {
   const n = $("#gpuNotice"); n.style.display = "";
-  if (oll.state === "ok" && oll.names.length) {
+  if (CLOUD_URL) {
+    const closed = cloud.state === "closed";
+    n.innerHTML = closed
+      ? `<b>☁️ ${esc(cloud.message)}</b> This computer can't run the AI inside the browser, so it uses the trainer's cloud AI. Until it opens, you can read every use case and follow along on the trainer's screen.`
+      : `✅ <b>Ready for you.</b> This computer will use the <b>trainer's cloud AI</b>. Click <b>Load AI model</b>, then <b>▶ Run</b> on any use case.`;
+    n.style.background = closed ? "#eef3ff" : "#e8f7ee"; n.style.color = closed ? "#1e3a8a" : "#14532d"; n.style.borderColor = closed ? "#b8c8f5" : "#9ad3ae";
+    [...$("#model").options].forEach(o => { if (!/^(cloud|ollama):/.test(o.value)) o.disabled = true; });
+  } else if (oll.state === "ok" && oll.names.length) {
     n.innerHTML = "✅ Using <b>Ollama on this computer</b> to run the AI. Click <b>Load AI model</b>. Answers still stay on this computer.";
     n.style.background = "#e8f7ee"; n.style.color = "#14532d"; n.style.borderColor = "#9ad3ae";
     [...$("#model").options].forEach(o => { if (!o.value.startsWith("ollama:")) o.disabled = true; });
@@ -555,6 +586,26 @@ $("#load").onclick = async () => {
   const bar = $("#bar"); bar.style.display = "block";
   try {
     if (MOCK) { engine = mockEngine(); if (new URLSearchParams(location.search).has("mockfail")) webllmId = "mock"; for (let p of [20,60,100]) { bar.firstElementChild.style.width = p + "%"; await new Promise(r=>setTimeout(r,60)); } }
+    else if ($("#model").value.startsWith("cloud:")) {
+      setState("Connecting…"); bar.firstElementChild.style.width = "30%";
+      $("#progressText").textContent = "Connecting to the trainer's cloud AI. The first time can take up to a minute while it wakes up…";
+      engine = ollamaEngine("cloud", CLOUD_URL);
+      let lastErr;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const warm = await engine.chat.completions.create({messages:[{role:"user",content:"Say OK"}], temperature:0, max_tokens:3});
+          for await (const _ of warm) {}
+          lastErr = null; break;
+        } catch (e) {
+          lastErr = e;
+          if (/opens at|has ended|limit/i.test(e.message)) break;          // closed or limited: don't retry
+          bar.firstElementChild.style.width = (45 + attempt * 15) + "%";
+          await new Promise(r => setTimeout(r, 5000));
+        }
+      }
+      if (lastErr) { engine = null; throw lastErr; }
+      bar.firstElementChild.style.width = "100%";
+    }
     else if ($("#model").value.startsWith("ollama:")) {
       const m = $("#model").value.slice(7);
       setState("Starting " + m + "…"); bar.firstElementChild.style.width = "50%";
@@ -574,11 +625,13 @@ $("#load").onclick = async () => {
       }});
     }
     setState("✔ Ready: " + $("#model").selectedOptions[0].text.split("(")[0].trim(), "ok");
-    $("#progressText").textContent = $("#model").value.startsWith("ollama:") ? "Connected to Ollama on this computer. Nothing you type is sent anywhere." : "Model loaded. It runs on this computer, so nothing you type is sent anywhere. Next time it loads from your browser's storage.";
+    $("#progressText").textContent = $("#model").value.startsWith("cloud:") ? "Connected to the trainer's cloud AI. What you type is sent to the trainer's Google Cloud server to get an answer; it isn't saved. Please don't type personal or student data." : $("#model").value.startsWith("ollama:") ? "Connected to Ollama on this computer. Nothing you type is sent anywhere." : "Model loaded. It runs on this computer, so nothing you type is sent anywhere. Next time it loads from your browser's storage.";
     btn.textContent = "Loaded"; const h = $("#runHint"); if (h) h.textContent = "";
   } catch (e) {
     setState("Failed", "bad"); btn.disabled = false; $("#model").disabled = false;
-    $("#progressText").textContent = "Could not load the model: " + (e.message || e) + ". Try the ⚡ Fast model, close other tabs, or use Chrome/Edge.";
+    $("#progressText").textContent = $("#model").value.startsWith("cloud:")
+      ? (/opens at|has ended|limit/i.test(e.message) ? e.message : "Couldn't reach the trainer's cloud AI (" + (e.message || e) + "). Please click Load AI model again in a moment.")
+      : "Could not load the model: " + (e.message || e) + ". Try the ⚡ Fast model, close other tabs, or use Chrome/Edge.";
   }
 };
 
