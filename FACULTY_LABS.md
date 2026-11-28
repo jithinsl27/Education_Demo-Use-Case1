@@ -58,7 +58,7 @@ Hands-on labs to do **together in a live session** (Google Meet / Zoom / in pers
 **Reflect:** What did the AI not know about your students and context? What's the right role for AI in planning?
 
 ## Lab 5 · Is the AI grader fair? (20 min)
-**Demos:** ✅ Rubric-based feedback, then ⚖️ Bias check
+**Demos:** 🧾 Rubric-based feedback, then ⚖️ Bias check
 
 1. Rubric feedback: run the sample essay **three times**. Write down the scores.
 2. Bias check: run with the default names, then try 2 other name pairs (different genders, nationalities).
@@ -84,6 +84,11 @@ Hands-on labs to do **together in a live session** (Google Meet / Zoom / in pers
 **Reflect:** Did it invent anything? How would you set this up for students so they learn to verify?
 
 ---
+
+## 🎓 Your e-certificate
+
+Run **all 8 use cases** at least once (each gets a green ✔ in the menu). Then click **🎓 Get your e-certificate** at the bottom of the menu, enter your name, and download it as a PNG or PDF. The certificate is signed by the trainer, **Jithin S L**.
+Progress is saved in your browser, so use the same computer and browser throughout.
 
 ## Suggested session plans
 
