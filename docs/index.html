@@ -112,7 +112,7 @@ const VENUE = "Loyola ICAM College of Engineering & Technology";
 // (see setup/certificate_log.gs). Leave empty to turn logging off.
 const REPORT_URL = new URLSearchParams(location.search).get("report") || "";
 const $ = s => document.querySelector(s);
-let engine = null, busy = false, stopRequested = false;
+let engine = null, busy = false, stopRequested = false, webllmId = null;
 const STORE = "genai-edu-progress-v1";
 let progress = {};
 try { progress = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { progress = {}; }
@@ -409,14 +409,32 @@ async function drawCert(name, org){
 }
 function values(){ const o = {}; for (const f of current.fields) o[f.id] = $("#f_" + f.id).value.trim(); return o; }
 
-async function stream(messages, temperature, onText){
+// The in-browser model can drop out (laptop slept, tab in background, graphics card reset or
+// out of memory). WebLLM then says "Model not loaded" or "device lost": reload it and retry once.
+const LOST = /not loaded|reload\(|device (was |is )?lost|GPUDevice|dxgi|out of memory/i;
+async function stream(messages, temperature, onText, retried){
   let text = "";
-  const chunks = await engine.chat.completions.create({messages, stream:true, temperature: temperature ?? 0.7, max_tokens: 700});
-  for await (const c of chunks) {
-    if (stopRequested) break;
-    text += c.choices[0]?.delta?.content || ""; onText(text);
+  try {
+    const chunks = await engine.chat.completions.create({messages, stream:true, temperature: temperature ?? 0.7, max_tokens: 700});
+    for await (const c of chunks) {
+      if (stopRequested) break;
+      text += c.choices[0]?.delta?.content || ""; onText(text);
+    }
+    return text;
+  } catch (e) {
+    if (retried || !webllmId || !LOST.test(String(e?.message || e))) throw e;
+    onText(""); setState("Reloading model…");
+    $("#progressText").textContent = "The AI model dropped out of the graphics card. Reloading it from browser storage (no new download)…";
+    try { await engine.reload(webllmId); }
+    catch (e2) {
+      engine = null; setState("Not loaded", "bad");
+      $("#load").disabled = false; $("#load").textContent = "Load AI model"; $("#model").disabled = false;
+      throw new Error("The AI model stopped working on this computer's graphics card. Click “Load AI model” again. If it keeps happening, choose the ⚡ Fast model and close other tabs.");
+    }
+    setState("✔ Ready: " + $("#model").selectedOptions[0].text.split("(")[0].trim(), "ok");
+    $("#progressText").textContent = "Model reloaded. If this keeps happening, use the ⚡ Fast model and close other heavy tabs.";
+    return stream(messages, temperature, onText, true);
   }
-  return text;
 }
 function setBusy(b){ busy = b; $("#run").disabled = b; $("#stop").style.display = b ? "" : "none"; nav.querySelectorAll("button").forEach(x => x.disabled = b); }
 
@@ -533,7 +551,7 @@ $("#load").onclick = async () => {
   const btn = $("#load"); btn.disabled = true; $("#model").disabled = true;
   const bar = $("#bar"); bar.style.display = "block";
   try {
-    if (MOCK) { engine = mockEngine(); for (let p of [20,60,100]) { bar.firstElementChild.style.width = p + "%"; await new Promise(r=>setTimeout(r,60)); } }
+    if (MOCK) { engine = mockEngine(); if (new URLSearchParams(location.search).has("mockfail")) webllmId = "mock"; for (let p of [20,60,100]) { bar.firstElementChild.style.width = p + "%"; await new Promise(r=>setTimeout(r,60)); } }
     else if ($("#model").value.startsWith("ollama:")) {
       const m = $("#model").value.slice(7);
       setState("Starting " + m + "…"); bar.firstElementChild.style.width = "50%";
@@ -545,7 +563,7 @@ $("#load").onclick = async () => {
     else {
       setState("Loading library…");
       const webllm = await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
-      const id = $("#model").value + ((await hasF16()) ? "-q4f16_1-MLC" : "-q4f32_1-MLC");
+      const id = $("#model").value + ((await hasF16()) ? "-q4f16_1-MLC" : "-q4f32_1-MLC"); webllmId = id;
       setState("Downloading model…");
       engine = await webllm.CreateMLCEngine(id, { initProgressCallback: p => {
         bar.firstElementChild.style.width = Math.round((p.progress || 0) * 100) + "%";
@@ -562,7 +580,9 @@ $("#load").onclick = async () => {
 };
 
 function mockEngine(){
-  return { interruptGenerate(){}, chat:{ completions:{ async create({messages}){
+  let fail = new URLSearchParams(location.search).has("mockfail");
+  return { interruptGenerate(){}, async reload(){ await new Promise(r=>setTimeout(r,200)); fail = false; }, chat:{ completions:{ async create({messages}){
+    if (fail) throw new Error("Model not loaded before trying to complete ChatCompletionRequest.");
     const u = messages[messages.length-1].content.slice(0,50);
     const sys = messages[0].content;
     const txt = sys.includes("multiple-choice") ? "1. What heats the water?\nA) Moon\nB) Sun\nC) Wind\nD) Rocks\n\nANSWER KEY\n1. B"
