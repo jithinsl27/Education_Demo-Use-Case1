@@ -35,6 +35,14 @@ else
 fi
 echo "$MODEL" > model.txt
 
+# Switching to CPU: if an earlier deploy of this service had a GPU, remove that service first,
+# so no GPU setting is carried over (and no GPU can be billed). The new service gets the same link.
+if [ "$MODE" != "gpu" ] && gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+     --format export 2>/dev/null | grep -q "nvidia.com/gpu"; then
+  echo "Found an earlier GPU version of $SERVICE: removing it before deploying the CPU-only version..."
+  gcloud run services delete "$SERVICE" --project "$PROJECT" --region "$REGION" --quiet
+fi
+
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT" --region "$REGION" --source . --quiet \
   --allow-unauthenticated \
