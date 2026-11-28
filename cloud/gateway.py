@@ -63,6 +63,32 @@ def window_state():
     return True, ""
 
 
+# Latest playground page is fetched from GitHub Pages (so page edits need no redeploy),
+# cached for a couple of minutes; the copy built into the image is the fallback.
+SITE_URL = os.environ.get("SITE_URL", "https://jithinsl27.github.io/Education_Demo-Use-Case1/").rstrip("/") + "/"
+_site_cache = {}
+
+
+def site_file(name):
+    import urllib.request
+    hit = _site_cache.get(name)
+    if hit and time.time() - hit[0] < 120:
+        return hit[1]
+    if SITE_URL.startswith("http"):
+        try:
+            req = urllib.request.Request(SITE_URL + name, headers={"User-Agent": "GenAIEduGateway/1.0"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                body = r.read()
+            _site_cache[name] = (time.time(), body)
+            return body
+        except Exception:
+            pass
+    if hit:
+        return hit[1]
+    with open(os.path.join(SITE, name), "rb") as f:
+        return f.read()
+
+
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
 STATIC = {"/signature.png": "image/png"}
 
@@ -139,8 +165,7 @@ class Gateway(BaseHTTPRequestHandler):
     def static(self, path):
         name = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
         try:
-            with open(os.path.join(SITE, name), "rb") as f:
-                body = f.read()
+            body = site_file(name)
         except OSError:
             return self.reply(404, {"error": "not found"})
         ctype = STATIC.get(path, "text/html; charset=utf-8")
